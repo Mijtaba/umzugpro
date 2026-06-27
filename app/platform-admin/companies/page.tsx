@@ -1,0 +1,8 @@
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+const labels:Record<string,string>={PENDING_APPROVAL:"Ausstehend",APPROVED:"Freigeschaltet",REJECTED:"Abgelehnt",SUSPENDED:"Gesperrt"};
+export default async function CompaniesPage({searchParams}:{searchParams:{status?:string}}){
+ const statuses=["PENDING_APPROVAL","APPROVED","REJECTED","SUSPENDED"];const status=statuses.includes(searchParams.status||"")?searchParams.status:undefined;
+ const companies=await prisma.company.findMany({where:status?{status}:undefined,include:{_count:{select:{users:true,customers:true,offers:true}}},orderBy:{createdAt:"desc"}});
+ return <><h1 className="text-3xl font-bold">Unternehmen</h1><div className="mt-5 flex flex-wrap gap-2"><Link className={!status?"btn-primary":"btn-secondary"} href="/platform-admin/companies">Alle</Link>{statuses.map(s=><Link key={s} className={status===s?"btn-primary":"btn-secondary"} href={`/platform-admin/companies?status=${s}`}>{labels[s]}</Link>)}</div><div className="card mt-6 overflow-hidden"><table className="w-full text-left text-sm"><thead className="bg-slate-50"><tr><th className="p-4">Unternehmen</th><th>Status</th><th>Registriert</th><th>Nutzer</th><th></th></tr></thead><tbody className="divide-y">{companies.map(c=><tr key={c.id}><td className="p-4"><p className="font-semibold">{c.name}</p><p className="text-xs text-slate-500">{c.email}</p></td><td>{labels[c.status]||c.status}</td><td>{new Intl.DateTimeFormat("de-DE").format(c.createdAt)}</td><td>{c._count.users}</td><td><Link className="font-semibold text-brand-700" href={`/platform-admin/companies/${c.id}`}>Öffnen →</Link></td></tr>)}</tbody></table></div></>;
+}

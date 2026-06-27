@@ -1,0 +1,4 @@
+import Link from "next/link";
+import { requirePlatformAdmin } from "@/lib/tenant";
+export const dynamic="force-dynamic";
+export default async function PlatformAdminLayout({children}:{children:React.ReactNode}){await requirePlatformAdmin();return <div className="min-h-screen bg-slate-100"><header className="border-b bg-slate-950 text-white"><div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3"><Link href="/platform-admin" className="font-bold">UmzugPro · Plattform Admin</Link><nav className="flex flex-wrap gap-5 text-sm"><Link href="/platform-admin">Übersicht</Link><Link href="/platform-admin/companies">Unternehmen</Link><Link href="/platform-admin/plans">Tarife</Link><Link href="/platform-admin/audit-log">Audit Log</Link><Link href="/api/auth/signout">Abmelden</Link></nav></div></header><main className="mx-auto max-w-7xl p-6">{children}</main></div>;}

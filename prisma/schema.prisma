@@ -1,0 +1,504 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // SQLite برای اجرای محلی بدون نصب سرویس دیتابیس استفاده می‌شود.
+  // مدل‌ها با PostgreSQL سازگار مانده‌اند و برای استقرار نهایی قابل انتقال‌اند.
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  companyName  String    @default("")
+  firstName    String    @default("")
+  lastName     String    @default("")
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         String    @default("CONSULTANT")
+  active       Boolean   @default(true)
+  platformRole String?
+  companyRole  String?
+  phone        String?
+  companyId    String?
+  company      Company?  @relation(fields: [companyId], references: [id])
+  offers       Offer[]   @relation("ConsultantOffers")
+  drivenOrders Auftrag[] @relation("OrderDriver")
+  approvedCompanies Company[] @relation("CompanyApprover")
+  notes        Note[]
+  documentTemplates DocumentTemplate[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Company {
+  id              String   @id @default(cuid())
+  name            String
+  street          String   @default("")
+  houseNumber     String   @default("")
+  postalCode      String   @default("")
+  city            String   @default("")
+  country         String   @default("Deutschland")
+  phone           String   @default("")
+  mobile          String   @default("")
+  email           String   @default("")
+  website         String   @default("")
+  taxNumber       String   @default("")
+  vatId           String   @default("")
+  bankName        String   @default("")
+  iban            String   @default("")
+  bic             String   @default("")
+  defaultVatRate  Decimal  @default(19)
+  logoPath        String?
+  status          String   @default("PENDING_APPROVAL")
+  approvedAt      DateTime?
+  approvedById    String?
+  approvedBy      User?    @relation("CompanyApprover", fields: [approvedById], references: [id])
+  rejectedAt      DateTime?
+  rejectionReason String?
+  suspendedAt     DateTime?
+  adminNotes      String?
+  offerNumberFormat String @default("ANG-{YEAR}-{NUMBER}")
+  estimateNumberFormat String @default("KVA-{YEAR}-{NUMBER}")
+  orderNumberFormat String @default("AUF-{YEAR}-{NUMBER}")
+  users           User[]
+  customers       Customer[]
+  leads           Lead[]
+  offers          Offer[]
+  orders          Auftrag[]
+  documentTemplates DocumentTemplate[]
+  pdfSettings     PdfSettings?
+  invoices        Invoice[]
+  documents       Document[]
+  priceCatalogItems PriceCatalogItem[]
+  auditLogs       AuditLog[]
+  emailSettings   EmailSettings?
+  emailLogs       EmailLog[]
+  emailTemplates  EmailTemplate[]
+  subscription    Subscription?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Plan {
+  id                  String   @id @default(cuid())
+  code                String   @unique
+  name                String
+  usersLimit          Int
+  monthlyOffersLimit  Int
+  storageLimitMb      Int
+  pdfTemplatesLimit   Int
+  monthlyEmailsLimit  Int
+  active              Boolean  @default(true)
+  subscriptions       Subscription[]
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model Subscription {
+  id          String   @id @default(cuid())
+  companyId   String   @unique
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  planId      String
+  plan        Plan     @relation(fields: [planId], references: [id])
+  status      String   @default("ACTIVE")
+  startedAt   DateTime @default(now())
+  endsAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model EmailSettings {
+  id                String   @id @default(cuid())
+  companyId         String   @unique
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  smtpHost          String
+  smtpPort          Int
+  smtpUsername      String
+  smtpPasswordEncrypted String
+  senderName        String
+  senderEmail       String
+  secure            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model EmailLog {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  offerId     String?
+  offer       Offer?   @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  orderId     String?
+  order       Auftrag? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  recipient   String
+  subject     String
+  renderedBodyHtml String?
+  renderedBodyText String?
+  type        String
+  status      String   @default("PENDING")
+  messageId   String?
+  errorMessage String?
+  sentById    String?
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+  @@index([companyId, createdAt])
+  @@index([offerId, createdAt])
+}
+
+model EmailTemplate {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  type        String
+  name        String
+  subject     String
+  bodyHtml    String
+  bodyText    String
+  isDefault   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@unique([companyId, type])
+  @@index([companyId, isDefault])
+}
+
+model PdfSettings {
+  id                    String   @id @default(cuid())
+  companyId             String   @unique
+  company               Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  headerText            String
+  footerText            String
+  offerIntroduction     String
+  estimateIntroduction  String
+  orderIntroduction     String
+  fixedPriceText        String
+  paymentTerms          String
+  insuranceText         String
+  acceptanceText        String
+  agbText               String
+  cancellationPolicy    String?
+  privacyNotice         String?
+  offerEmailText        String
+  orderEmailText        String
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model PriceCatalogItem {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  code        String
+  description String
+  unit        String   @default("pauschal")
+  unitPrice   Decimal  @default(0)
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([companyId, active])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  companyId  String?
+  company    Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId     String?
+  action     String
+  entityType String
+  entityId   String
+  details    String?
+  createdAt  DateTime @default(now())
+  @@index([companyId, createdAt])
+}
+
+model Customer {
+  id          String     @id @default(cuid())
+  customerNo  String
+  firstName   String
+  lastName    String
+  company     String?
+  customerType String @default("PRIVATE")
+  salutation  String?
+  mobile      String?
+  email       String
+  phone       String
+  vatId       String?
+  buyerReference String?
+  leitwegId   String?
+  addresses   Address[]
+  leads       Lead[]
+  offers      Offer[]
+  orders      Auftrag[]
+  documents   Document[]
+  notes       Note[]
+  invoices    Invoice[]
+  companyId   String?
+  tenantCompany Company? @relation(fields: [companyId], references: [id])
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  @@unique([companyId, customerNo])
+}
+
+model Address {
+  id          String      @id @default(cuid())
+  type        String      @default("OTHER")
+  street      String
+  postalCode  String
+  city        String
+  country     String      @default("Deutschland")
+  floor       Int?
+  elevator    Boolean?
+  carryDistance Int?
+  houseNumber String @default("")
+  livingArea  Float?
+  specialFeatures String?
+  customerId  String?
+  customer    Customer?   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  originLeads Lead[]      @relation("LeadOrigin")
+  destinationLeads Lead[] @relation("LeadDestination")
+  loadingOffers Offer[]   @relation("OfferLoading")
+  unloadingOffers Offer[] @relation("OfferUnloading")
+  createdAt   DateTime    @default(now())
+}
+
+model Lead {
+  id                    String      @id @default(cuid())
+  leadNo                String
+  status                String      @default("NEW")
+  firstName             String
+  lastName              String
+  phone                 String
+  email                 String
+  movingDate            DateTime?
+  apartmentSize         Float?
+  rooms                 Float?
+  notesText             String?
+  originAddressId       String
+  originAddress         Address     @relation("LeadOrigin", fields: [originAddressId], references: [id])
+  destinationAddressId  String
+  destinationAddress    Address     @relation("LeadDestination", fields: [destinationAddressId], references: [id])
+  customerId            String?
+  customer              Customer?   @relation(fields: [customerId], references: [id])
+  offers                Offer[]
+  documents             Document[]
+  notes                 Note[]
+  contactHistory        ContactHistory[]
+  companyId             String?
+  company               Company?    @relation(fields: [companyId], references: [id])
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  @@index([status])
+  @@unique([companyId, leadNo])
+}
+
+model ContactHistory {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type      String
+  summary   String
+  occurredAt DateTime @default(now())
+}
+
+model Offer {
+  id                   String       @id @default(cuid())
+  publicToken          String?      @unique
+  offerNo              String
+  status               String       @default("DRAFT")
+  createdDate          DateTime     @default(now())
+  validUntil           DateTime?
+  movingDate           DateTime
+  customerId           String
+  customer             Customer     @relation(fields: [customerId], references: [id])
+  leadId               String?
+  lead                 Lead?        @relation(fields: [leadId], references: [id])
+  consultantId         String?
+  consultant           User?        @relation("ConsultantOffers", fields: [consultantId], references: [id])
+  consultantName       String?
+  companyId            String?
+  company              Company?     @relation(fields: [companyId], references: [id])
+  loadingAddressId     String
+  loadingAddress       Address      @relation("OfferLoading", fields: [loadingAddressId], references: [id])
+  unloadingAddressId   String
+  unloadingAddress     Address      @relation("OfferUnloading", fields: [unloadingAddressId], references: [id])
+  volumeM3             Float        @default(0)
+  vehicles             Int          @default(1)
+  workers              Int          @default(2)
+  startTime             String?
+  fixedPrice            Decimal
+  subtotalNet           Decimal
+  vatRate               Decimal      @default(19)
+  vatAmount             Decimal
+  grossTotal            Decimal
+  paymentTerms          String
+  internalNotes         String?
+  customerNotes         String?
+  specialNotes          String?
+  excludedItems         String?
+  agreements            String?
+  acceptedAt            DateTime?
+  acceptedByName        String?
+  acceptanceSignature   String?
+  acceptanceIp          String?
+  acceptanceUserAgent   String?
+  rejectedAt            DateTime?
+  rejectionReason       String?
+  documentTemplateId    String?
+  documentTemplate      DocumentTemplate? @relation(fields: [documentTemplateId], references: [id], onDelete: SetNull)
+  services              OfferService[]
+  inventoryRooms        InventoryRoom[]
+  order                 Auftrag?
+  documents             Document[]
+  invoice               Invoice?
+  emailLogs             EmailLog[]
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  @@index([status])
+  @@index([movingDate])
+  @@unique([companyId, offerNo])
+}
+
+model DocumentTemplate {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  type            String
+  isDefault       Boolean  @default(false)
+  headerText      String
+  footerText      String
+  paymentTerms    String
+  fixedPriceText  String
+  insuranceText   String
+  agbText         String
+  acceptanceText  String
+  internalNotes   String?
+  offers          Offer[]
+  companyId       String?
+  company         Company? @relation(fields: [companyId], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId, type])
+}
+
+model OfferService {
+  id          String   @id @default(cuid())
+  offerId     String
+  offer       Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  code        String
+  description String
+  quantity    Float    @default(1)
+  unit        String   @default("pauschal")
+  unitPrice   Decimal
+  totalNet    Decimal
+  sortOrder   Int      @default(0)
+}
+
+model InventoryRoom {
+  id        String          @id @default(cuid())
+  offerId   String
+  offer     Offer           @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int             @default(0)
+  items     InventoryItem[]
+}
+
+model InventoryItem {
+  id          String        @id @default(cuid())
+  roomId      String
+  room        InventoryRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  name        String
+  quantity    Int           @default(1)
+  volumeM3    Float
+}
+
+model Auftrag {
+  id              String      @id @default(cuid())
+  orderNo         String
+  status          String      @default("CONFIRMED")
+  offerId         String      @unique
+  offer           Offer       @relation(fields: [offerId], references: [id])
+  customerId      String
+  customer        Customer    @relation(fields: [customerId], references: [id])
+  movingDate      DateTime
+  teamAssignment  String?
+  vehicleAssignment String?
+  driverId        String?
+  driver          User?       @relation("OrderDriver", fields: [driverId], references: [id])
+  notes           String?
+  documents       Document[]
+  emailLogs       EmailLog[]
+  companyId       String?
+  company         Company?    @relation(fields: [companyId], references: [id])
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  @@index([movingDate])
+  @@unique([companyId, orderNo])
+}
+
+model Document {
+  id          String    @id @default(cuid())
+  name        String
+  type        String
+  path        String
+  storageProvider String @default("local")
+  storageKey  String?
+  checksum    String?
+  mimeType    String?
+  size        Int?
+  customerId  String?
+  customer    Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  leadId      String?
+  lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  offerId     String?
+  offer       Offer?    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  orderId     String?
+  order       Auftrag?  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id])
+  createdAt   DateTime  @default(now())
+}
+
+model Note {
+  id         String    @id @default(cuid())
+  content    String
+  authorId   String?
+  author     User?     @relation(fields: [authorId], references: [id])
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  leadId     String?
+  lead       Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+}
+
+model Invoice {
+  id              String        @id @default(cuid())
+  invoiceNo       String
+  status          String        @default("DRAFT")
+  customerId      String
+  customer        Customer      @relation(fields: [customerId], references: [id])
+  offerId         String?       @unique
+  offer           Offer?        @relation(fields: [offerId], references: [id])
+  issueDate       DateTime?
+  dueDate         DateTime?
+  serviceDate     DateTime?
+  subtotalNet     Decimal
+  vatRate         Decimal       @default(19)
+  vatAmount       Decimal
+  grossTotal      Decimal
+  taxCategoryCode String        @default("S")
+  currency        String        @default("EUR")
+  buyerReference  String?
+  leitwegId       String?
+  paymentTerms    String?
+  xmlPath         String?
+  companyId       String?
+  company         Company?      @relation(fields: [companyId], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  @@unique([companyId, invoiceNo])
+}

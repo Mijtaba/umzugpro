@@ -1,0 +1,6 @@
+"use client";
+import { CalendarPlus, Copy, MapPin } from "lucide-react";
+export function GoogleCalendarPreview({event}:{event:{url:string;title:string;dateLabel:string;timeLabel:string;location:string}}){
+ async function copy(){await navigator.clipboard.writeText(event.url);alert("Google-Kalender-Link wurde kopiert.");}
+ return <section className="card p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="flex items-center gap-2 font-bold"><CalendarPlus className="h-5 w-5 text-brand-600"/>Google-Kalender-Vorschau</h2><div className="mt-4 space-y-2 text-sm"><p><span className="text-slate-500">Titel:</span> <strong>{event.title}</strong></p><p><span className="text-slate-500">Datum:</span> {event.dateLabel}</p><p><span className="text-slate-500">Uhrzeit:</span> {event.timeLabel}</p><p className="flex gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400"/>{event.location}</p></div></div><div className="flex flex-wrap gap-2"><button className="btn-secondary" onClick={copy}><Copy className="h-4 w-4"/>Google Kalender Link kopieren</button><a className="btn-primary" href={event.url} target="_blank" rel="noreferrer"><CalendarPlus className="h-4 w-4"/>In Google Kalender öffnen</a></div></div></section>;
+}

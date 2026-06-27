@@ -1,0 +1,8 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+export function CompanyActions({id,status,notes}:{id:string;status:string;notes?:string|null}){
+ const router=useRouter();const[adminNotes,setAdminNotes]=useState(notes||"");const[message,setMessage]=useState("");
+ async function action(nextStatus:string){let reason="";if(nextStatus==="REJECTED"){reason=prompt("Grund für die Ablehnung:")||"";if(!reason)return;}const response=await fetch(`/api/platform-admin/companies/${id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:nextStatus,rejectionReason:reason,adminNotes})});const data=await response.json();setMessage(response.ok?"Änderung gespeichert.":data.error);if(response.ok)router.refresh();}
+ return <div className="card p-6"><label className="label">Admin Notiz</label><textarea className="input min-h-28" value={adminNotes} onChange={e=>setAdminNotes(e.target.value)}/><div className="mt-4 flex flex-wrap gap-2">{status!=="APPROVED"&&<button className="btn-primary" onClick={()=>action("APPROVED")}>Unternehmen freischalten</button>}{status!=="REJECTED"&&<button className="btn-secondary text-red-700" onClick={()=>action("REJECTED")}>Registrierung ablehnen</button>}{status==="APPROVED"&&<button className="btn-secondary text-red-700" onClick={()=>action("SUSPENDED")}>Unternehmen sperren</button>}{status==="SUSPENDED"&&<button className="btn-primary" onClick={()=>action("APPROVED")}>Unternehmen reaktivieren</button>}<button className="btn-secondary" onClick={()=>action(status)}>Notiz speichern</button></div>{message&&<p className="mt-3 text-sm text-slate-600">{message}</p>}</div>;
+}

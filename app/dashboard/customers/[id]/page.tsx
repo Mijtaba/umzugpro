@@ -1,0 +1,16 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FileText, Mail, MapPin, Phone } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { formatCurrency, formatDate, offerStatusLabels } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+export default async function CustomerDetail({params}:{params:{id:string}}){
+ const session=await getServerSession(authOptions);
+ const c=await prisma.customer.findFirst({where:{id:params.id,companyId:session!.user.companyId},include:{addresses:true,offers:{orderBy:{createdAt:"desc"}},leads:{orderBy:{createdAt:"desc"}},orders:{include:{offer:true},orderBy:{movingDate:"desc"}},documents:true,notes:{include:{author:true},orderBy:{createdAt:"desc"}}}});
+ if(!c)notFound();
+ return <><PageHeader title={`${c.firstName} ${c.lastName}`} description={`${c.customerNo}${c.company?` · ${c.company}`:""}`}/><div className="grid gap-6 xl:grid-cols-[1fr_2fr]"><aside className="space-y-6"><section className="card p-6"><h2 className="font-bold">Kontakt</h2><div className="mt-4 space-y-3 text-sm"><p className="flex gap-3"><Mail className="h-4 w-4 text-slate-400"/>{c.email}</p><p className="flex gap-3"><Phone className="h-4 w-4 text-slate-400"/>{c.phone}</p></div></section><section className="card p-6"><h2 className="font-bold">Adressen</h2><div className="mt-4 space-y-4">{c.addresses.map(a=><div key={a.id} className="flex gap-3 text-sm"><MapPin className="h-4 w-4 shrink-0 text-brand-600"/><div><p className="text-xs font-semibold uppercase text-slate-400">{a.type}</p><p>{a.street}<br/>{a.postalCode} {a.city}</p></div></div>)}</div></section><section className="card p-6"><h2 className="font-bold">E‑Rechnung</h2><div className="mt-3 text-sm text-slate-500"><p>Leitweg-ID: {c.leitwegId||"nicht hinterlegt"}</p><p>Bestellreferenz: {c.buyerReference||"nicht hinterlegt"}</p><p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs">XML-Export ist als Erweiterungspunkt vorbereitet.</p></div></section></aside>
+ <div className="space-y-6"><section className="card overflow-hidden"><div className="border-b p-5"><h2 className="font-bold">Angebote</h2></div><div className="divide-y">{c.offers.map(o=><Link href={`/dashboard/offers/${o.id}`} key={o.id} className="flex items-center justify-between p-5 hover:bg-slate-50"><div><p className="font-semibold">{o.offerNo}</p><p className="text-sm text-slate-500">Umzug am {formatDate(o.movingDate)}</p></div><div className="text-right"><p className="font-semibold">{formatCurrency(o.grossTotal)}</p><StatusBadge status={o.status} label={offerStatusLabels[o.status]}/></div></Link>)}{!c.offers.length&&<p className="p-5 text-sm text-slate-400">Keine Angebote vorhanden.</p>}</div></section><section className="card p-6"><h2 className="font-bold">Dokumente</h2><div className="mt-4">{c.documents.map(d=><a href={d.path} key={d.id} className="flex items-center gap-3 rounded-xl border p-3 text-sm"><FileText className="h-4 w-4 text-brand-600"/>{d.name}</a>)}{!c.documents.length&&<p className="text-sm text-slate-400">Keine Dokumente in der Kundenakte.</p>}</div></section></div></div></>;
+}
